@@ -1,7 +1,7 @@
-# Proyecto ESP-IDF: banco de medida de libaeolus.
+# ESP-IDF project: the libaeolus benchmark.
 #
-# El target se fija con `idf.py set-target`; no se ata aqui a ninguna placa.
-# Solo el ESP32-S3 con PSRAM tiene margen para el motor completo.
+# The target is chosen with `idf.py set-target`; nothing here is tied to a
+# board. Only the ESP32-S3 with PSRAM has room for the full engine.
 
 cmake_minimum_required(VERSION 3.16)
 

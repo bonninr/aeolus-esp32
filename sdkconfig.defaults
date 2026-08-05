@@ -1,21 +1,21 @@
-# Configuracion base del banco de medida. Se aplica al hacer set-target.
+# Baseline configuration for the benchmark. Applied on set-target.
 
-# El motor no cabe en la SRAM interna: hace falta PSRAM y poder reservarla
-# desde malloc(). Sin esto aeolus_create() falla y no se mide nada.
+# The engine does not fit in internal SRAM: it needs PSRAM, and malloc() has
+# to be able to hand it out. Without this aeolus_create() fails outright.
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_USE_MALLOC=y
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
 CONFIG_SPIRAM_TRY_ALLOCATE_WHEN_FAIL=y
 
-# A 240 MHz, que es la unica frecuencia con la que esto tiene alguna opcion.
+# 240 MHz is the only clock at which this stands any chance.
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 
-# El banco hace rafagas largas de calculo sin ceder; sin esto salta el watchdog.
+# The benchmark runs long compute bursts without yielding.
 CONFIG_ESP_TASK_WDT_EN=n
 
-# Pila generosa: la generacion de ondas recurre bastante.
+# Generous stack: waveform generation recurses a fair amount.
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=32768
 
-# El motor es C++17 con excepciones desactivadas por defecto en IDF.
+# C++17 with exceptions off, which is the IDF default.
 CONFIG_COMPILER_CXX_EXCEPTIONS=n
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
