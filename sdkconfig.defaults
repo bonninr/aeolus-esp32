@@ -1,0 +1,21 @@
+# Configuracion base del banco de medida. Se aplica al hacer set-target.
+
+# El motor no cabe en la SRAM interna: hace falta PSRAM y poder reservarla
+# desde malloc(). Sin esto aeolus_create() falla y no se mide nada.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
+CONFIG_SPIRAM_TRY_ALLOCATE_WHEN_FAIL=y
+
+# A 240 MHz, que es la unica frecuencia con la que esto tiene alguna opcion.
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+
+# El banco hace rafagas largas de calculo sin ceder; sin esto salta el watchdog.
+CONFIG_ESP_TASK_WDT_EN=n
+
+# Pila generosa: la generacion de ondas recurre bastante.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=32768
+
+# El motor es C++17 con excepciones desactivadas por defecto en IDF.
+CONFIG_COMPILER_CXX_EXCEPTIONS=n
+CONFIG_COMPILER_OPTIMIZATION_PERF=y

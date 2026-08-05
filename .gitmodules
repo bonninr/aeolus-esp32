@@ -1,0 +1,3 @@
+[submodule "components/libaeolus/upstream"]
+	path = components/libaeolus/upstream
+	url = C:/Users/bonni/aeolus/libaeolus
