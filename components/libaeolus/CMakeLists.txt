@@ -61,9 +61,17 @@ target_compile_definitions(${COMPONENT_LIB} PUBLIC
 )
 
 target_compile_options(${COMPONENT_LIB} PRIVATE
-    # engine.cpp's IR table brace-initialises size_t members from BinaryData's
-    # `const int` sizes. GCC only warns, but ESP-IDF turns warnings into errors
-    # in some configurations.
+    # ESP-IDF builds with -Werror=all. The DSP sources are kept byte-identical
+    # to the original plugin, so warnings in them are not ours to fix and must
+    # not fail the build. They have to be listed one by one: a bare -Wno-error
+    # does not undo a -Werror=<warning>, which is what -Werror=all expands to.
+    -Wno-error=reorder                  # engine.h member init order
+    -Wno-error=narrowing                # IR table: BinaryData's const int -> size_t
+    -Wno-error=maybe-uninitialized
+    -Wno-error=sign-compare
+    -Wno-error=class-memaccess
+    -Wno-error=parentheses
+    -Wno-error=misleading-indentation
     -Wno-narrowing
     -Wno-unused-variable
     -Wno-unused-but-set-variable
