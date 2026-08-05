@@ -32,10 +32,18 @@ Todo lo que pase de ahí no llega.
 
 ```bash
 git -c protocol.file.allow=always submodule update --init --recursive
+scripts/setup-idf.sh          # solo la primera vez: instala ESP-IDF 5.3
+source ~/esp/esp-idf/export.sh
 scripts/prepare.sh 4          # juego de recursos con 4 rangos
 idf.py set-target esp32s3
 idf.py build flash monitor
 ```
+
+Si ya tienes ESP-IDF 5.3 con el toolchain de esp32s3, sáltate `setup-idf.sh`.
+En Ubuntu 20.04 ese script resuelve dos cosas: falta `python3-venv`
+(instálalo con apt antes), y ESP-IDF 5.3 trae un `esptool` que exige
+`argcomplete>=3`, que a su vez pide Python 3.9+ — lo baja a 4.7.0, que no
+tiene esa dependencia.
 
 `scripts/prepare.sh` hace lo que el build de ESP-IDF no puede: compila `binres`
 nativo (el generador corre en la máquina de compilación, no en el chip) y arma
