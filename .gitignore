@@ -10,3 +10,7 @@ data-min/
 .vscode/
 .idea/
 *.swp
+
+# BinaryData lo genera scripts/prepare.sh a partir de data-min/
+components/libaeolus/generated/
+build-host/
