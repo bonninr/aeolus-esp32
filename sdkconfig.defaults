@@ -4,8 +4,30 @@
 # to be able to hand it out. Without this aeolus_create() fails outright.
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_USE_MALLOC=y
+
+# PSRAM LINE MODE. IDF defaults to quad, and on the module this was measured on
+# that fails at boot before main() ever runs:
+#
+#   E quad_psram: PSRAM ID read error: 0x00ffffff, PSRAM chip not found
+#   E cpu_start: Failed to init external RAM!
+#
+# The 8 MB parts on an S3 are octal - an N16R8 is 16 MB of quad FLASH next to
+# 8 MB of octal PSRAM, and the two settings are independent, which is what
+# makes this easy to get wrong. Check with `esptool flash-id`: it reports the
+# flash line mode from eFuse and the PSRAM size separately.
+CONFIG_SPIRAM_MODE_OCT=y
+
+# 64-byte data cache line. Octal PSRAM in DDR mode transfers in 64-byte wrap
+# bursts, and the S3 defaults to a 32-byte line; the mismatch is documented as
+# a source of silent data corruption. Set for correctness - note it did NOT fix
+# the startup crash still open here, so do not read it as the cure for that.
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
 CONFIG_SPIRAM_TRY_ALLOCATE_WHEN_FAIL=y
+
+# 16 MB of flash on the module this was measured on. Too small a value here
+# only wastes space; too large and the image will not boot.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 
 # 240 MHz is the only clock at which this stands any chance.
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
@@ -15,6 +37,13 @@ CONFIG_ESP_TASK_WDT_EN=n
 
 # Generous stack: waveform generation recurses a fair amount.
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=32768
+
+# Keep task stacks in internal RAM. IDF already defaults to this, so it is
+# belt-and-braces rather than a fix: PSRAM is unreachable whenever the cache is
+# off - during a flash write, and in some ISRs - while a context switch has to
+# touch the stack regardless. Heap allocations still go to PSRAM, which is what
+# the engine needs.
+CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY=n
 
 # C++17 with exceptions off, which is the IDF default.
 CONFIG_COMPILER_CXX_EXCEPTIONS=n
