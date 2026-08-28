@@ -1,125 +1,158 @@
 # aeolus-esp32
 
-Banco de medida de [libaeolus](../libaeolus) sobre ESP32: **cuántas voces
-sostiene el motor en silicio real y cuánta memoria gasta**.
+A benchmark harness for [libaeolus](https://github.com/bonninr/libaeolus) on the
+ESP32: **how many voices the engine sustains on real silicon, and how much
+memory it costs**.
 
-Es el cuarto repo de la familia, y a propósito **no es todavía un sintetizador**.
-No hay salida I2S. Antes de invertir en el port completo hay una pregunta sin
-responder —si la CPU llega— y meter audio por medio solo añadiría variables a
-algo que aún no sabemos si es viable.
+It is deliberately **not a synthesiser yet**. There is no I2S output. Before
+investing in a full port there is an unanswered question — whether the CPU is
+enough — and putting audio in the middle would only add variables to something
+we do not yet know is viable.
 
 ```
 libaeolus  ──►  aeolus-wasm  ──►  aeolus-web
-    │            componente        aplicación
+    │            component         application
     └────────►  aeolus-esp32
-                banco de medida (este)
+                benchmark harness (this one)
 ```
 
-## Qué mide
+## What it measures
 
-Al arrancar, por el puerto serie:
+At startup, over the serial port:
 
-- Memoria interna y PSRAM libres antes y después de crear el motor.
-- Cuánto tarda `aeolus_create()` (genera la onda de cada tubo).
-- Un barrido de 1 a 12 notas: microsegundos por bloque de 64 muestras y el
-  **factor sobre tiempo real**, con veredicto por fila.
-- El coste de la reverb por convolución, seca contra húmeda.
+- Free internal memory and PSRAM, before and after creating the engine.
+- How long `aeolus_create()` takes (it generates the wave for every pipe).
+- A sweep from 1 to 12 notes: microseconds per 64-sample block and the
+  **factor over realtime**, with a verdict per row.
+- The cost of the convolution reverb, dry against wet.
 
-El presupuesto es fijo: un bloque de 64 muestras a 44,1 kHz dura **1451 µs**.
-Todo lo que pase de ahí no llega.
+The budget is fixed: a 64-sample block at 44.1 kHz lasts **1451 µs**. Anything
+beyond that does not make it.
 
-## Uso
+## Use
 
 ```bash
 git -c protocol.file.allow=always submodule update --init --recursive
-scripts/setup-idf.sh          # solo la primera vez: instala ESP-IDF 5.3
+scripts/setup-idf.sh          # first time only: installs ESP-IDF 5.3
 source ~/esp/esp-idf/export.sh
-scripts/prepare.sh 4          # juego de recursos con 4 rangos
+scripts/prepare.sh 4          # resource set with 4 ranks
 idf.py set-target esp32s3
 idf.py build flash monitor
 ```
 
-Si ya tienes ESP-IDF 5.3 con el toolchain de esp32s3, sáltate `setup-idf.sh`.
-En Ubuntu 20.04 ese script resuelve dos cosas: falta `python3-venv`
-(instálalo con apt antes), y ESP-IDF 5.3 trae un `esptool` que exige
-`argcomplete>=3`, que a su vez pide Python 3.9+ — lo baja a 4.7.0, que no
-tiene esa dependencia.
+If you already have ESP-IDF 5.3 with the esp32s3 toolchain, skip
+`setup-idf.sh`. On Ubuntu 20.04 that script solves two things: `python3-venv`
+is missing (install it with apt first), and ESP-IDF 5.3 ships an `esptool`
+that demands `argcomplete>=3`, which in turn wants Python 3.9+ — it pins it
+back to 4.7.0, which does not have that dependency.
 
-`scripts/prepare.sh` hace lo que el build de ESP-IDF no puede: compila `binres`
-nativo (el generador corre en la máquina de compilación, no en el chip) y arma
-un juego de recursos reducido. El argumento es el número de rangos.
+`scripts/prepare.sh` does what the ESP-IDF build cannot: it compiles `binres`
+natively (the generator runs on the build machine, not on the chip) and
+assembles a reduced resource set. The argument is the number of ranks.
 
-Necesita ESP-IDF v5.3 o superior y Python 3.
+Needs ESP-IDF v5.3 or newer and Python 3.
 
-## Por qué hace falta recortar
+## Why trimming is necessary
 
-Números medidos en escritorio con el motor real, antes de tocar nada:
+Numbers measured on the desktop with the real engine, before touching
+anything:
 
-| Configuración | RSS |
+| Configuration | RSS |
 |---|---|
-| 85 rangos, IRs reales, 512 voces | **306 MB** |
-| 5 rangos, IRs reales, 512 voces | 219 MB |
-| 5 rangos, IRs mínimas, 512 voces | 190 MB |
-| 1 rango, IRs mínimas, 512 voces | 187 MB |
-| 1 rango, IRs mínimas, **64 voces** | **29 MB** |
+| 85 ranks, real IRs, 512 voices | **306 MB** |
+| 5 ranks, real IRs, 512 voices | 219 MB |
+| 5 ranks, minimal IRs, 512 voices | 190 MB |
+| 1 rank, minimal IRs, 512 voices | 187 MB |
+| 1 rank, minimal IRs, **64 voices** | **29 MB** |
 
-El coste fijo **no era la reverb: era el pool de voces**. Cada `Voice` reserva
-una `DelayLine` de un segundo entero (176 KB) y el pool son 512 — unos 158 MB
-solo en existir, independientemente de los registros.
+The fixed cost **was not the reverb: it was the voice pool**. Every `Voice`
+reserves a `DelayLine` a full second long (176 KB) and the pool is 512 of them
+— roughly 158 MB spent merely existing, whatever stops are drawn.
 
-Y ese retardo sirve para que el *chiff* del ataque suene antes que el armónico:
-es medio periodo del fundamental, **como mucho ~1400 muestras**. El segundo
-entero sobra treinta veces.
+And that delay exists so the attack *chiff* sounds ahead of the harmonic: it is
+half a period of the fundamental, **at most ~1400 samples**. A whole second
+overshoots by thirty times.
 
-De ahí las tres palancas que usa este repo, todas en libaeolus y todas con el
-valor original por defecto (el golden test del core sigue pasando):
+Hence the three levers this repository uses, all of them in libaeolus and all
+defaulting to the original value (the core's golden test still passes):
 
-| Palanca | Aquí | Ahorro |
+| Lever | Here | Saving |
 |---|---|---|
-| `AEOLUS_MAX_VOICES` | 24 (de 512) | ~170 MB |
-| `AEOLUS_VOICE_DELAY_SAMPLES` | 2756 (de 44100) | 4,3 MB con 24 voces |
-| `AEOLUS_DATA_DIR` | `data-min/` | los modelos son 16 KB cada uno |
+| `AEOLUS_MAX_VOICES` | 24 (from 512) | ~170 MB |
+| `AEOLUS_VOICE_DELAY_SAMPLES` | 2756 (from 44100) | 4.3 MB at 24 voices |
+| `AEOLUS_DATA_DIR` | `data-min/` | the models are 16 KB each |
 
-Con las tres, la misma configuración que va al chip mide **13,5 MB en nativo**,
-de los cuales unos 3-4 MB son sobrecarga del proceso de escritorio. Debería
-caber en los 8 MB de PSRAM de un ESP32-S3, pero eso lo dirá el banco.
+With all three, the same configuration that goes to the chip measures
+**13.5 MB natively**, of which some 3-4 MB is desktop process overhead. It
+should fit in an ESP32-S3's 8 MB of PSRAM, but the bench is what would say so.
 
-**La flash nunca fue el problema.** Los modelos de tubo son 16 KB cada uno; lo
-que ocupaba eran las 10 respuestas de impulso, 6,6 de los 9,4 MB. Aquí se
-sustituyen por impulsos mínimos: `engine.cpp` las referencia por símbolo y no
-se pueden quitar sin tocar la fuente, pero reducirlas deja el convolver en lo
-mínimo.
+**Flash was never the problem.** The pipe models are 16 KB each; what took the
+room was the 10 impulse responses, 6.6 of the 9.4 MB. Here they are replaced by
+minimal impulses: `engine.cpp` references them by symbol and they cannot be
+removed without touching the source, but shrinking them leaves the convolver at
+its minimum.
 
-## La expectativa honesta sobre la CPU
+## The honest expectation about the CPU
 
-En este escritorio, la configuración del chip hace **27,7× tiempo real** (150 s
-de audio en 5,41 s) con un acorde de cinco notas.
+On this desktop, the chip's configuration runs at **27.7× realtime** (150 s of
+audio in 5.41 s) with a five note chord.
 
-Un ESP32-S3 a 240 MHz va, tirando por lo bajo, entre 50× y 150× más lento que
-un núcleo de escritorio moderno en coma flotante escalar. Eso proyecta un
-**0,18×–0,55× tiempo real**: lo más probable es que **no llegue** con cinco
-voces, y que aguante una o dos.
+An ESP32-S3 at 240 MHz is, conservatively, somewhere between 50× and 150×
+slower than a modern desktop core at scalar floating point. That projects to
+**0.18×–0.55× realtime**: most likely it does **not** keep up with five voices,
+and manages one or two.
 
-Si el banco lo confirma, las salidas son bajar la frecuencia de muestreo,
-recortar armónicos, pasar a coma fija, o aceptar que el ESP32 va de consola
-MIDI y no de generador. Cualquiera de esas es una respuesta útil; lo que no
-servía era seguir suponiendo.
+## Status: the bench has never run
 
-## Placa
+The firmware builds and flashes, PSRAM comes up (8 MB, octal mode, memory test
+OK), but the application panics before `app_main` is ever reached:
 
-El target no está atado: se fija con `idf.py set-target`. Pero solo el
-**ESP32-S3 con PSRAM** tiene margen — el ESP32 clásico no tiene ni la memoria
-ni la FPU para intentarlo en serio.
+```
+Guru Meditation Error: Core 0 panic'ed (LoadProhibited)
+Backtrace: vTaskSwitchContext ← _frxt_dispatch ← xPortStartScheduler
+```
 
-## Qué no lleva, y por qué
+It dies on the scheduler's **first context switch**, walking `pxReadyTasksLists`
+and reading a `pxStack` that is null. What is known:
 
-- **Sin salida I2S**: se mide contra un buffer. El audio llega cuando se sepa
-  que hay CPU para generarlo.
-- **Sin libMTSClient**: carga la afinación externa con `dlopen`. El motor cae
-  solo a 12-TET.
-- **Sin hilos**: `AEOLUS_NO_THREADS=1`, igual que la build WASM. La convolución
-  se queda síncrona.
+- The heap is intact at that moment — 373 KB free internal, 320 KB largest
+  block, integrity check clean.
+- Static constructors allocate nothing: probes bracketing them report identical
+  numbers.
+- It only needs libaeolus to be **linked**, not executed.
 
-## Licencia
+Ruled out: sdkconfig (a hello_world with the identical configuration runs),
+stack sizes, stacks in PSRAM, cache line size, `.data`/`.rodata` size, and
+symbol overrides.
 
-GPL-3.0, heredada de libaeolus.
+The likely reading is that this is not a tuning problem. The linked binary
+drags in `juce::DynamicObject` and `std::ctype_byname<wchar_t>` static
+initialisers, from libaeolus's preset and orchestration layer — desktop C++
+inside a microcontroller. The DSP core itself is clean, plain C++ with no JUCE;
+the port that would work is one that cuts the preset layer and keeps
+`rankwave`, `voice`, `stop`, `simd` and `dsp/`.
+
+So the CPU question this repository exists to answer **is still open**. A
+quad-core Cortex-A53/A55 board at around $15 runs the engine unmodified today,
+which is where the effort went instead.
+
+## Board
+
+The target is not fixed here: it is chosen with `idf.py set-target`. But only
+the **ESP32-S3 with PSRAM** has any room — the classic ESP32 has neither the
+memory nor the FPU to try seriously.
+
+## What it leaves out, and why
+
+- **No I2S output**: it measures against a buffer. Audio arrives when there is
+  known to be CPU to generate it.
+- **No libMTSClient**: it loads external tuning with `dlopen`. The engine falls
+  back to 12-TET on its own.
+- **No threads**: `AEOLUS_NO_THREADS=1`, same as the WASM build. Convolution
+  stays synchronous.
+- **Optionally no convolver**: `AEOLUS_NO_CONVOLUTION` compiles it out and
+  leaves the algorithmic reverb, taking the image from 535 KB to 449 KB.
+
+## Licence
+
+GPL-3.0, inherited from libaeolus.
