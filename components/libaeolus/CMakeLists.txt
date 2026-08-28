@@ -38,6 +38,17 @@ file(GLOB AEOLUS_SOURCES
     "${UPSTREAM}/lib/aeolus/dsp/*.cpp"
 )
 
+# No convolution reverb on the chip. It is a partitioned-FFT engine whose cost
+# is a spike inside the audio callback rather than an average, and the impulse
+# responses are the bulk of the data. SimpleReverb - eight combs and four
+# allpasses per channel - costs a fixed handful of operations per sample.
+# Dropping the sources as well as the calls is what actually removes them:
+# guarding the call sites alone still compiles and links the whole convolver.
+list(REMOVE_ITEM AEOLUS_SOURCES
+    "${UPSTREAM}/lib/aeolus/dsp/convolver.cpp"
+    "${UPSTREAM}/lib/aeolus/dsp/fft.cpp"
+)
+
 idf_component_register(
     SRCS
         ${AEOLUS_SOURCES}
@@ -58,6 +69,7 @@ idf_component_register(
 
 target_compile_definitions(${COMPONENT_LIB} PUBLIC
     AEOLUS_MULTIBUS_OUTPUT=0
+    AEOLUS_NO_CONVOLUTION=1
 )
 
 target_compile_options(${COMPONENT_LIB} PRIVATE
